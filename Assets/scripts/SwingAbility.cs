@@ -1,16 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-[RequireComponent(typeof(Rigidbody2D), typeof(DistanceJoint2D), typeof(LineRenderer))]
+[RequireComponent(typeof(Rigidbody2D), typeof(DistanceJoint2D))]
 public class SwingAbility : MonoBehaviour
 {
-    [Header("Swing vizuál")]
-    [SerializeField] private GameObject swingVisuals;
-    [SerializeField] private SpriteRenderer bodySpriteRenderer;
-    [SerializeField] private Transform armPivot;
-    [SerializeField] private SpriteRenderer armSprite;
-    [SerializeField] private Transform chainOrigin;
-    [SerializeField] private SpriteRenderer weaponSprite;
-
     [Header("Detekce")]
     [SerializeField] private float swingRange = 10f;
     [SerializeField] private LayerMask swingPointLayer;
@@ -22,13 +15,34 @@ public class SwingAbility : MonoBehaviour
     [SerializeField] private float maxSwingSpeed = 15f;
     [SerializeField] private float swingGravityScale = 1.5f;
 
+    [Header("Swing vizuál")]
+    [SerializeField] private Sprite handSprite;
+    [SerializeField] private Vector2 handPivotOffset;
+    [SerializeField] private Vector2 handSpriteOffset;
+    [SerializeField] private Sprite weaponSprite;
+    [SerializeField] private float armAngleOffset;
+    [SerializeField] private float weaponAngleOffset;
+
+    [Header("Řetěz")]
+    [SerializeField] private Sprite chainLinkSprite;
+    [SerializeField, Min(0.01f)] private float chainLinkSpacing = 0.25f;
+    [SerializeField, Min(1)] private int maxChainLinkCount = 5;
+    [SerializeField] private float chainLinkAngleOffset;
+
     private Rigidbody2D rb;
     private DistanceJoint2D joint;
-    private LineRenderer rope;
     private float defaultGravityScale;
 
     private Transform currentTarget;
     private Transform attachedPoint;
+    private readonly List<SpriteRenderer> chainLinks = new List<SpriteRenderer>();
+    private Transform handPivot;
+    private SpriteRenderer handRenderer;
+    private SpriteRenderer weaponRenderer;
+    private Vector3 weaponOriginalLocalPosition;
+    private Quaternion weaponOriginalLocalRotation;
+    private Vector3 weaponOriginalLocalScale;
+    private SpriteRenderer playerSpriteRenderer;
 
     public bool IsAttached => attachedPoint != null;
     public bool HasTarget => currentTarget != null;
@@ -37,15 +51,16 @@ public class SwingAbility : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         joint = GetComponent<DistanceJoint2D>();
-        rope = GetComponent<LineRenderer>();
 
         defaultGravityScale = rb.gravityScale;
+        playerSpriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        CreateSwingVisuals();
 
         joint.enabled = false;
-        rope.enabled = false;
-        rope.positionCount = 2;
-
-        SyncSwingVisuals();
+        if (TryGetComponent(out LineRenderer lineRenderer))
+            lineRenderer.enabled = false;
+        if (chainLinkSprite == null)
+            Debug.LogError("Assign a chain link sprite to SwingAbility.", this);
     }
 
     private void Start()
@@ -84,21 +99,29 @@ public class SwingAbility : MonoBehaviour
         joint.distance = Vector2.Distance(transform.position, attachedPoint.position);
         joint.enabled = true;
 
-        rope.enabled = true;
         rb.gravityScale = swingGravityScale;
+        if (handRenderer != null)
+            handRenderer.enabled = true;
+        if (weaponRenderer != null)
+        {
+            weaponRenderer.gameObject.SetActive(true);
+            Vector2 direction = (Vector2)attachedPoint.position -
+                                (Vector2)(handPivot != null ? handPivot.position : transform.position);
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + weaponAngleOffset;
+            weaponRenderer.transform.position = attachedPoint.position;
+            weaponRenderer.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+        }
 
-        SyncSwingVisuals();
         return true;
     }
 
     public void Detach()
     {
         joint.enabled = false;
-        rope.enabled = false;
+        SetChainLinksVisible(false);
         rb.gravityScale = defaultGravityScale;
+        RestoreSwingVisuals();
         attachedPoint = null;
-
-        SyncSwingVisuals();
     }
 
     public bool IsRopeBlocked()
@@ -115,34 +138,143 @@ public class SwingAbility : MonoBehaviour
 
     private void LateUpdate()
     {
-        SyncSwingVisuals();
-
-        if (!IsAttached) return;
-
-        if (armPivot != null)
+        if (!IsAttached)
         {
-            Vector2 dir = (Vector2)attachedPoint.position - (Vector2)armPivot.position;
-            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
-            armPivot.rotation = Quaternion.Euler(0f, 0f, angle);
-
-            bool aimingLeft = dir.x < 0f;
-            if (armSprite != null) armSprite.flipY = aimingLeft;
-            if (weaponSprite != null) weaponSprite.flipY = aimingLeft;
+            SetChainLinksVisible(false);
+            return;
         }
 
-        Vector3 startPos = chainOrigin != null ? chainOrigin.position : transform.position;
-        rope.SetPosition(0, startPos);
-        rope.SetPosition(1, attachedPoint.position);
+        if (chainLinkSprite != null)
+            UpdateChainLinks();
+        else
+            SetChainLinksVisible(false);
+
+        UpdateSwingVisuals();
     }
 
-    private void SyncSwingVisuals()
+    private void UpdateSwingVisuals()
     {
-        bool swinging = IsAttached;
-        if (swingVisuals != null && swingVisuals.activeSelf != swinging)
-            swingVisuals.SetActive(swinging);
+        Vector2 direction = (Vector2)attachedPoint.position -
+                            (Vector2)(handPivot != null ? handPivot.position : transform.position);
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
 
-        if (bodySpriteRenderer != null && bodySpriteRenderer.enabled == swinging)
-            bodySpriteRenderer.enabled = !swinging;
+        if (handPivot != null)
+            handPivot.rotation = Quaternion.Euler(0f, 0f, angle + armAngleOffset);
+        if (weaponRenderer != null)
+        {
+            weaponRenderer.transform.position = attachedPoint.position;
+        }
+    }
+
+    private void RestoreSwingVisuals()
+    {
+        if (weaponRenderer != null)
+        {
+            weaponRenderer.transform.SetParent(transform, false);
+            weaponRenderer.transform.localPosition = weaponOriginalLocalPosition;
+            weaponRenderer.transform.localRotation = weaponOriginalLocalRotation;
+            weaponRenderer.transform.localScale = weaponOriginalLocalScale;
+            weaponRenderer.gameObject.SetActive(false);
+        }
+        if (handRenderer != null)
+            handRenderer.enabled = false;
+        if (handPivot != null)
+            handPivot.localRotation = Quaternion.identity;
+    }
+
+    private void CreateSwingVisuals()
+    {
+        if (handSprite != null)
+        {
+            GameObject pivotObject = new GameObject("Swing Hand Pivot");
+            handPivot = pivotObject.transform;
+            handPivot.SetParent(transform, false);
+            handPivot.localPosition = handPivotOffset;
+
+            GameObject handObject = new GameObject("Swing Hand");
+            handObject.transform.SetParent(handPivot, false);
+            handObject.transform.localPosition = handSpriteOffset;
+            handRenderer = handObject.AddComponent<SpriteRenderer>();
+            handRenderer.sprite = handSprite;
+            handRenderer.enabled = false;
+            CopySortingSettings(handRenderer, 2);
+        }
+
+        if (weaponSprite != null)
+        {
+            GameObject weaponObject = new GameObject("Swing Weapon");
+            weaponObject.transform.SetParent(transform, false);
+            weaponRenderer = weaponObject.AddComponent<SpriteRenderer>();
+            weaponRenderer.sprite = weaponSprite;
+            CopySortingSettings(weaponRenderer, 2);
+            weaponRenderer.gameObject.SetActive(false);
+            weaponOriginalLocalPosition = weaponObject.transform.localPosition;
+            weaponOriginalLocalRotation = weaponObject.transform.localRotation;
+            weaponOriginalLocalScale = weaponObject.transform.localScale;
+        }
+    }
+
+    private void CopySortingSettings(SpriteRenderer renderer, int orderOffset)
+    {
+        if (playerSpriteRenderer == null) return;
+
+        renderer.sortingLayerID = playerSpriteRenderer.sortingLayerID;
+        renderer.sortingOrder = playerSpriteRenderer.sortingOrder + orderOffset;
+    }
+
+    private void UpdateChainLinks()
+    {
+        Vector3 start = handPivot != null ? handPivot.position : transform.position;
+        Vector3 end = attachedPoint.position;
+        Vector3 direction = end - start;
+        if (direction.sqrMagnitude > 0f)
+            start += direction.normalized * Mathf.Min(0.45f, direction.magnitude);
+        direction = end - start;
+        float distance = direction.magnitude;
+        float spacing = Mathf.Max(0.01f, chainLinkSpacing);
+        int linkCount = Mathf.Min(
+            Mathf.CeilToInt(distance / spacing),
+            Mathf.Max(1, maxChainLinkCount));
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + chainLinkAngleOffset;
+
+        while (chainLinks.Count < linkCount)
+        {
+            GameObject linkObject = new GameObject("Swing Chain Link");
+            SpriteRenderer link = linkObject.AddComponent<SpriteRenderer>();
+            link.enabled = false;
+            CopySortingSettings(link, 1);
+            chainLinks.Add(link);
+        }
+
+        for (int i = 0; i < chainLinks.Count; i++)
+        {
+            SpriteRenderer link = chainLinks[i];
+            bool visible = i < linkCount;
+            link.enabled = visible;
+            if (!visible) continue;
+
+            link.sprite = chainLinkSprite;
+            float t = (i + 0.5f) / linkCount;
+            link.transform.position = Vector3.Lerp(start, end, t);
+            link.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+        }
+    }
+
+    private void SetChainLinksVisible(bool visible)
+    {
+        foreach (SpriteRenderer link in chainLinks)
+        {
+            if (link != null) link.enabled = visible;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        RestoreSwingVisuals();
+        foreach (SpriteRenderer link in chainLinks)
+        {
+            if (link != null) Destroy(link.gameObject);
+        }
     }
 
     private Transform FindBestPoint(float inputX)
@@ -183,7 +315,6 @@ public class SwingAbility : MonoBehaviour
 
     private void OnDrawGizmosSelected()
     {
-      
         Gizmos.DrawWireSphere(transform.position, swingRange);
     }
 }
