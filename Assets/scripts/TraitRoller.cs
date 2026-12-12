@@ -1,8 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
-using Unity.VisualScripting;
-using UnityEditor.ShaderGraph;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -10,6 +8,7 @@ using UnityEngine.UI;
 public class TraitRoller : MonoBehaviour
 {
     public static List<Trait> ActiveTraits = new List<Trait>();
+
     public class Trait
     {
         public string Name { get; private set; }
@@ -35,18 +34,17 @@ public class TraitRoller : MonoBehaviour
     }
 
     [Header("UI Reference")]
-    public TextMeshProUGUI[] slotTexts; // Přetáhni sem 3 TextMeshPro texty pro sloty
-    public Button spinButton;           // Tlačítko Spin
+    public TextMeshProUGUI[] slotTexts;
+    public Button spinButton;
 
     [Header("Nastavení animace točení")]
-    public float spinDuration = 2.0f;   // Jak dlouho se bude celkem točit (v sekundách)
+    public float spinDuration = 2.0f;
 
     private Dictionary<string, Trait> allTraits = new Dictionary<string, Trait>();
     public List<Trait> RolledTraits { get; private set; } = new List<Trait>();
 
-    private bool hasSpun = false;       // Hlídá, zda už hráč svůj jediný spin použil
+    private bool hasSpun = false;
 
-    public Button Goplay { get; private set; }
     private void Awake()
     {
         InitializeTraits();
@@ -65,7 +63,7 @@ public class TraitRoller : MonoBehaviour
         allTraits["Spider"] = new Trait(name: "Spider", swingBonus: 10);
         allTraits["Ox"] = new Trait(name: "Ox", healthBonus: 8, defenseBonus: 25);
         allTraits["True Demon"] = new Trait(name: "True Demon", damageBonus: 15, defenseBonus: 5, healthBonus: 30, speedBonus: 10, dashDistanceBonus: 20, swingBonus: 10, longAttackBonus: 10);
-        allTraits["Lucker"] = new Trait(name: "Lucker", speedBonus: 7, dashDistanceBonus: 7, swingBonus: 7, longAttackBonus: 7, healthBonus: 7, defenseBonus: 7, damageBonus: 7); //everything 7 
+        allTraits["Lucker"] = new Trait(name: "Lucker", speedBonus: 7, dashDistanceBonus: 7, swingBonus: 7, longAttackBonus: 7, healthBonus: 7, defenseBonus: 7, damageBonus: 7);
     }
 
     public List<Trait> RollTraits(int count)
@@ -84,29 +82,25 @@ public class TraitRoller : MonoBehaviour
         return RolledTraits;
     }
 
-    // Tuto metodu zavolá tlačítko SPIN
     public void StartSpin()
     {
-        // Pokud už hráč jednou rolloval, dál ho to nepustí
         if (hasSpun) return;
 
         hasSpun = true;
-        if (spinButton != null) spinButton.interactable = false; // Natrvalo vypne tlačítko Spin
+        if (spinButton != null) spinButton.interactable = false;
 
         StartCoroutine(SpinRoutine());
     }
 
     private IEnumerator SpinRoutine()
     {
-        // 1. Předem vylosujeme 3 finální unikátní traity
         RollTraits(3);
         ActiveTraits = new List<Trait>(RolledTraits);
 
-    List<Trait> allValues = new List<Trait>(allTraits.Values);
+        List<Trait> allValues = new List<Trait>(allTraits.Values);
         float elapsed = 0f;
         float waitTime = 0.04f;
 
-   
         while (elapsed < spinDuration)
         {
             for (int i = 0; i < slotTexts.Length; i++)
@@ -120,25 +114,16 @@ public class TraitRoller : MonoBehaviour
             waitTime += 0.015f;
         }
 
-        // 3. Zastavení na finálních 3 vylosovaných traitech
         for (int i = 0; i < slotTexts.Length; i++)
         {
             if (i < RolledTraits.Count)
-            {
                 slotTexts[i].text = RolledTraits[i].Name;
-            }
         }
-
-     
     }
 
     public void GoToGame()
     {
-
-        if (!hasSpun) {
-            return; 
-        
-        } 
+        if (!hasSpun) return;
         SceneManager.LoadScene(2);
     }
 }

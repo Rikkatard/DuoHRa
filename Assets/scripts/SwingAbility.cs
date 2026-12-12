@@ -2,17 +2,16 @@ using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D), typeof(DistanceJoint2D))]
-public class SwingAbility : MonoBehaviour
+public class SwingAbility : Ability
 {
     [Header("Detekce")]
-    [SerializeField] private float swingRange = 10f;
     [SerializeField] private LayerMask swingPointLayer;
     [SerializeField] private LayerMask obstacleLayer;
-    [SerializeField] private float directionBonus = 1.5f;
+    [SerializeField] private float directionBonus = 4.5f;
 
     [Header("Houpání")]
-    [SerializeField] private float swingForce = 25f;
-    [SerializeField] private float maxSwingSpeed = 15f;
+  
+
     [SerializeField] private float swingGravityScale = 1.5f;
 
     [Header("Swing vizuál")]
@@ -47,8 +46,9 @@ public class SwingAbility : MonoBehaviour
     public bool IsAttached => attachedPoint != null;
     public bool HasTarget => currentTarget != null;
 
-    private void Awake()
+    protected override void Awake()
     {
+        base.Awake();
         rb = GetComponent<Rigidbody2D>();
         joint = GetComponent<DistanceJoint2D>();
 
@@ -63,19 +63,8 @@ public class SwingAbility : MonoBehaviour
             Debug.LogError("Assign a chain link sprite to SwingAbility.", this);
     }
 
-    private void Start()
-    {
-        ApplyTraitStats();
-    }
-
-    private void ApplyTraitStats()
-    {
-        if (TraitRoller.ActiveTraits == null) return;
-        foreach (var trait in TraitRoller.ActiveTraits)
-        {
-            swingForce += trait.SwingBonus;
-        }
-    }
+    
+    
 
     public void UpdateTarget(float inputX)
     {
@@ -132,8 +121,8 @@ public class SwingAbility : MonoBehaviour
 
     public void Tick(float inputX)
     {
-        rb.AddForce(new Vector2(inputX * swingForce, 0f));
-        rb.linearVelocity = Vector2.ClampMagnitude(rb.linearVelocity, maxSwingSpeed);
+        rb.AddForce(new Vector2(inputX * stats.SwingForce, 0f));
+        rb.linearVelocity = Vector2.ClampMagnitude(rb.linearVelocity, stats.MaxSwingSpeed);
     }
 
     private void LateUpdate()
@@ -278,8 +267,11 @@ public class SwingAbility : MonoBehaviour
     }
 
     private Transform FindBestPoint(float inputX)
+        
     {
-        Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, swingRange, swingPointLayer);
+        Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, stats.SwingRange, swingPointLayer);
+      
+     
 
         Transform best = null;
         float bestScore = float.MaxValue;
@@ -315,6 +307,10 @@ public class SwingAbility : MonoBehaviour
 
     private void OnDrawGizmosSelected()
     {
-        Gizmos.DrawWireSphere(transform.position, swingRange);
+        
+        Stats s = stats != null ? stats : GetComponent<Stats>();
+        if (s == null) return;
+
+        Gizmos.DrawWireSphere(transform.position, s.SwingRange);
     }
 }

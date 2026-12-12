@@ -27,7 +27,7 @@ public class MainMenu : MonoBehaviour
     }
 
     // Zavolá se po kliknutí na QUIT
-    public void QuitGame()
+   public void QuitGame()
     {
         
 
