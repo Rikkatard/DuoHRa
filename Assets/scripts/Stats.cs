@@ -4,7 +4,7 @@ using UnityEngine;
 
 public interface IDamageable
 {
-    void TakeDamage(float amount);
+    void TakeDamage(float amount, Vector2 attackorigin);
 }
 
 // Společný základ všech statistik: health, damage, defense, rychlosti.
@@ -26,9 +26,11 @@ public abstract class Stats : MonoBehaviour, IDamageable
     [SerializeField] protected float swingRange = 15f;
     [SerializeField] protected float maxSwingSpeed = 10f;
     [SerializeField] protected float dodgeCooldown = 1f;
+    
 
     public float MaxHealth => maxHealth;
     public float Defense => defense;
+    public Vector2 attackorigin;
     public float Damage => damage;
     public float AttackRange => attackRange;
     public float MoveSpeed => moveSpeed;
@@ -37,6 +39,7 @@ public abstract class Stats : MonoBehaviour, IDamageable
     public float SwingRange => swingRange;
     public float MaxSwingSpeed => maxSwingSpeed;
     public float DodgeCooldown => dodgeCooldown;
+    public float RangedDamage => damage * 0.8f; // Příklad: Ranged damage je 80% z Damage
 
     public float CurrentHealth { get; private set; }
     public bool IsDead => CurrentHealth <= 0f;
@@ -53,7 +56,7 @@ public abstract class Stats : MonoBehaviour, IDamageable
     // Potomci sem dají vlastní úpravy statů (hráč: traity).
     protected virtual void ApplyBonuses() { }
 
-    public virtual void TakeDamage(float amount)
+    public virtual void TakeDamage(float amount, Vector2 attackorigin)
     {
         if (IsDead) return;
 

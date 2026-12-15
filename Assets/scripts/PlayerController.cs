@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 public class PlayerController : MonoBehaviour
 {
     // Normal = chůze a skákání | Swinging = houpe se | AirMomentum = setrvačnost po swingu/úhybu | Dodging = úhyb
-    private enum PlayerState { Normal, Swinging, AirMomentum, Dodging, Attacking }
+    private enum PlayerState { Normal, Swinging, AirMomentum, Dodging, Attacking, Blocking }
 
     [Header("Movement")]
 
@@ -29,7 +29,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private bool allowDodgeWhileSwinging = true;
     private MeleeAttack melee;
     [SerializeField] private float attackDrag = 40f;
-
+    [SerializeField] protected float blockMoveMultiplier = 0.5f;   // rychlost pohybu při blokování
 
     private PlayerInputs playerInputs;
     private Rigidbody2D rb;
@@ -44,10 +44,13 @@ public class PlayerController : MonoBehaviour
     private Vector2 movement;
     private float facing = 1f;          // poslední směr, kam hráč mířil (+1 / -1)
     private float dodgeDirection = 1f;
+    private RangedAttack ranged;
 
     private PlayerState state = PlayerState.Normal;
     private float stateEnterTime;
-
+    public bool IsBlocking => state == PlayerState.Blocking;
+    public float TimeInBlock => IsBlocking ? Time.time - stateEnterTime : 0f;
+    public float Facing => facing;
     public bool IsInvulnerable => state == PlayerState.Dodging;
 
     // ---------- SETUP ----------
@@ -56,19 +59,24 @@ public class PlayerController : MonoBehaviour
     {
         playerInputs = new PlayerInputs();
         stats = GetComponent<Stats>();
-
+        ranged = GetComponent<RangedAttack>();
         rb = GetComponent<Rigidbody2D>();
         swing = GetComponent<SwingAbility>();
         dodge = GetComponent<DodgeAbility>();
         visuals = GetComponent<PlayerVisuals>();
         melee = GetComponent<MeleeAttack>();
+        ranged = GetComponent<RangedAttack>();
         playerInputs.Attack.AttackFast.started += _ => OnAttack(MeleeAttackType.Fast);
         playerInputs.Attack.AttackMedium.started += _ => OnAttack(MeleeAttackType.Medium);
         playerInputs.Attack.AttackSlow.started += _ => OnAttack(MeleeAttackType.Slow);
+        playerInputs.Attack.Chain.started += _ => OnAttack(RangedAttackType.Chain);
         playerInputs.Movement.Jump.performed += OnJump;
         playerInputs.Movement.Swing.started += OnSwingStarted;
         playerInputs.Movement.Swing.canceled += OnSwingCanceled;
         playerInputs.Movement.Dodge.started += OnDodge;
+        playerInputs.Attack.Block.started += OnBlockStarted;
+        playerInputs.Attack.Block.canceled += OnBlockCanceled;
+        
     }
 
 
@@ -111,6 +119,7 @@ public class PlayerController : MonoBehaviour
                 break;
             case PlayerState.Attacking:
                 melee.Cancel();   // když úhyb nebo lano útok přeruší
+                ranged.Cancel();
                 break;
         }
     }
@@ -188,7 +197,7 @@ public class PlayerController : MonoBehaviour
                 dodge.Tick();
                 break;
             case PlayerState.Attacking:
-                if (!melee.IsAttacking)
+                if (!melee.IsAttacking&& !ranged.IsAttacking)
                 {
                     SetState(isGrounded ? PlayerState.Normal : PlayerState.AirMomentum);
                     break;
@@ -197,6 +206,12 @@ public class PlayerController : MonoBehaviour
                 v.x = Mathf.MoveTowards(v.x, 0f, attackDrag * Time.fixedDeltaTime);
                 rb.linearVelocity = v;
                 Fall();
+                break;
+            case PlayerState.Blocking:
+                speedx = new Vector2(movement.x * stats.MoveSpeed * blockMoveMultiplier, rb.linearVelocity.y);
+                rb.linearVelocity = speedx;
+                Fall();
+                if (!isGrounded) SetState(PlayerState.AirMomentum);
                 break;
         }
     }
@@ -270,7 +285,25 @@ public class PlayerController : MonoBehaviour
       
         if (state != PlayerState.Normal && state != PlayerState.AirMomentum) return;
         if (melee.TryAttack(type, facing)) SetState(PlayerState.Attacking);
+        
     }
+    private void OnAttack(RangedAttackType type)
+    {
+        if (state != PlayerState.Normal && state != PlayerState.AirMomentum) return;
+        if (ranged.TryAttack(type, facing)) SetState(PlayerState.Attacking);
+    }
+    private void OnBlockStarted(InputAction.CallbackContext context)
+    {
+        if (state != PlayerState.Normal || !isGrounded) return;
+        SetState(PlayerState.Blocking);
+    }
+
+    private void OnBlockCanceled(InputAction.CallbackContext context)
+    {
+        if (state == PlayerState.Blocking) SetState(PlayerState.Normal);
+    }
+
+
     private void OnJump(InputAction.CallbackContext context)
     {
         if (state == PlayerState.Attacking) return;

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39c2ddf0e3961ea47926f60c9dfb9ca6, type: 3}
+  m_Name: Potion
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemName: HealthPotion
+  itemIcon: {fileID: 9108474066768933798, guid: 391aab04064924c5b8331b55ac3074fd, type: 3}
+  itemDescription: Heals 20 health
+  IsConsumable: 1

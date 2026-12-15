@@ -29,10 +29,10 @@ public class PlayerStats : Stats
     }
 
     // Během úhybu hráč damage nedostane.
-    public override void TakeDamage(float amount)
+    public override void TakeDamage(float amount, Vector2 attackorigin)
     {
         if (controller.IsInvulnerable) return;
-        base.TakeDamage(amount);
+        base.TakeDamage(amount, attackorigin);
     }
 
     protected override void Die()

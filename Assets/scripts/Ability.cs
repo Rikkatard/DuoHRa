@@ -8,7 +8,7 @@ public abstract class Ability : MonoBehaviour
     protected virtual void Awake()
     {
         stats = GetComponent<Stats>();
-        if (stats == null)
-            Debug.LogError("Chybí PlayerStats / NpcStats na " + name, this);
+       
+           
     }
 }

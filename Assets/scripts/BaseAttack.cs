@@ -24,6 +24,6 @@ public abstract class BaseAttack : Ability
 
     protected void DealDamage(IDamageable target, float multiplier = 1f)
     {
-        target.TakeDamage(stats.Damage * multiplier);
+        target.TakeDamage(stats.Damage * multiplier, transform.position);
     }
 }
