@@ -29,6 +29,8 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private bool allowDodgeWhileSwinging = true;
     private MeleeAttack melee;
     [SerializeField] private float attackDrag = 40f;
+    [Header("Block")]
+    [SerializeField] private GameObject blockedLabel;   
     [SerializeField] protected float blockMoveMultiplier = 0.5f;   // rychlost pohybu při blokování
 
     private PlayerInputs playerInputs;
@@ -76,7 +78,7 @@ public class PlayerController : MonoBehaviour
         playerInputs.Movement.Dodge.started += OnDodge;
         playerInputs.Attack.Block.started += OnBlockStarted;
         playerInputs.Attack.Block.canceled += OnBlockCanceled;
-        
+        if (blockedLabel != null) blockedLabel.SetActive(false);
     }
 
 
@@ -103,6 +105,15 @@ public class PlayerController : MonoBehaviour
             dodge.Begin(dodgeDirection, isGrounded);
             visuals.SetDodgeTint(true);
         }
+        else if (s == PlayerState.Blocking)
+        {
+            visuals.SetBlocking(true);
+            if (blockedLabel != null) blockedLabel.SetActive(true);
+        }
+        else if (s == PlayerState.Attacking)
+        {
+            visuals.SetAttacking(true);
+        }
     }
 
     private void ExitState(PlayerState s)
@@ -118,8 +129,13 @@ public class PlayerController : MonoBehaviour
                 visuals.SetDodgeTint(false);
                 break;
             case PlayerState.Attacking:
-                melee.Cancel();   // když úhyb nebo lano útok přeruší
+                visuals.SetAttacking(false);
+                melee.Cancel();  
                 ranged.Cancel();
+                break;
+            case PlayerState.Blocking:
+                visuals.SetBlocking(false);
+                if (blockedLabel != null) blockedLabel.SetActive(false);
                 break;
         }
     }
@@ -284,13 +300,13 @@ public class PlayerController : MonoBehaviour
     {
       
         if (state != PlayerState.Normal && state != PlayerState.AirMomentum) return;
-        if (melee.TryAttack(type, facing)) SetState(PlayerState.Attacking);
+        if (melee.TryAttack(type, facing)) visuals.PlayMelee(type); SetState(PlayerState.Attacking);
         
     }
     private void OnAttack(RangedAttackType type)
     {
         if (state != PlayerState.Normal && state != PlayerState.AirMomentum) return;
-        if (ranged.TryAttack(type, facing)) SetState(PlayerState.Attacking);
+        if (ranged.TryAttack(type, facing)) visuals.PlayRanged(); SetState(PlayerState.Attacking);
     }
     private void OnBlockStarted(InputAction.CallbackContext context)
     {

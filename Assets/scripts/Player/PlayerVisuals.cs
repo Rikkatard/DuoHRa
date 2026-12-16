@@ -1,21 +1,20 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-
 //  - posílá hodnoty do Animatoru, aby se přehrávaly správné animace
-[RequireComponent(typeof(Animator))] 
+[RequireComponent(typeof(Animator))]
 public class PlayerVisuals : MonoBehaviour
 {
-    [SerializeField] private bool spriteFacesRight = true;   
+    [SerializeField] private bool spriteFacesRight = true;
     [SerializeField] private float dodgeAlpha = 0.5f;        // průhlednost sprite během úhybu (0 = neviditelný, 1 = plný)
 
     private Animator animator;
     private SpriteRenderer sprite;
-    private Color baseColor = Color.white;   
+    private Color baseColor = Color.white;
 
-    // Zapamatujeme si, jestli parametry v Animatoru existují.
-    // Když neexistují, nebudeme se je snažit nastavovat (jinak by Unity spamovala varování).
-    private bool hasSwingingParam;
-    private bool hasDodgingParam;
+    // Názvy všech parametrů, které v Animatoru existují.
+    // Když parametr neexistuje, nebudeme ho nastavovat (jinak by Unity spamovala varování).
+    private readonly HashSet<string> animParams = new HashSet<string>();
 
     private void Awake()
     {
@@ -23,9 +22,8 @@ public class PlayerVisuals : MonoBehaviour
         sprite = GetComponentInChildren<SpriteRenderer>();   // sprite může být na potomkovi
         if (sprite != null) baseColor = sprite.color;        // uložíme si původní barvu
 
-        // Zkontrolujeme, jestli jsou v Animatoru parametry IsSwinging / IsDodging
-        hasSwingingParam = HasParam("IsSwinging");
-        hasDodgingParam = HasParam("IsDodging");
+        foreach (AnimatorControllerParameter p in animator.parameters)
+            animParams.Add(p.name);
     }
 
     // Otočení postavy podle směru pohybu (volá se z PlayerController.Update)
@@ -44,7 +42,7 @@ public class PlayerVisuals : MonoBehaviour
         if (sprite == null) return;
 
         Color c = baseColor;
-        if (on) c.a = dodgeAlpha; 
+        if (on) c.a = dodgeAlpha;
         sprite.color = c;
     }
 
@@ -55,17 +53,36 @@ public class PlayerVisuals : MonoBehaviour
         animator.SetFloat("Speedx", Mathf.Abs(moveX), 0.05f, Time.deltaTime);
         animator.SetBool("IsGrounded", grounded);
         animator.SetFloat("YVelocity", yVelocity);
-        if (hasSwingingParam) animator.SetBool("IsSwinging", swinging);
-        if (hasDodgingParam) animator.SetBool("IsDodging", dodging);
+        SetBool("IsSwinging", swinging);
+        SetBool("IsDodging", dodging);
     }
 
-    // Pomocná funkce: vrátí true, pokud má Animator parametr s daným jménem
-    private bool HasParam(string paramName)
+    // ---------- ÚTOKY A BLOK ----------
+
+    public void PlayMelee(MeleeAttackType type)
     {
-        foreach (AnimatorControllerParameter p in animator.parameters)
+        switch (type)
         {
-            if (p.name == paramName) return true;
+            case MeleeAttackType.Fast: SetTrigger("AttackFast"); break;
+            case MeleeAttackType.Medium: SetTrigger("AttackMedium"); break;
+            case MeleeAttackType.Slow: SetTrigger("AttackSlow"); break;
         }
-        return false;
+    }
+
+    public void PlayRanged() => SetTrigger("Chain");
+
+    public void SetAttacking(bool value) => SetBool("IsAttacking", value);
+    public void SetBlocking(bool value) => SetBool("IsBlocking", value);
+
+    // ---------- POMOCNÉ ----------
+
+    private void SetBool(string name, bool value)
+    {
+        if (animParams.Contains(name)) animator.SetBool(name, value);
+    }
+
+    private void SetTrigger(string name)
+    {
+        if (animParams.Contains(name)) animator.SetTrigger(name);
     }
 }

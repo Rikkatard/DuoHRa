@@ -12,8 +12,11 @@ EditorBuildSettings:
     path: Assets/Scenes/RNG.unity
     guid: b96cce2ed96fc9c4d81a21d7c80b717e
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 8c9cfa26abfee488c85f1582747f6a02
+    path: Assets/Scenes/Boot.unity
+    guid: a01f60b469793c94695fd0ddd0335234
+  - enabled: 1
+    path: Assets/Scenes/Forest01.unity
+    guid: d1526b3efa3308d47bb14254f4b5a9f3
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 10ce18cc5bfed18469f8f63968b6c3af, type: 3}

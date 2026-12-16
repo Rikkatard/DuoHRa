@@ -4,8 +4,9 @@ using UnityEngine;
 public class ItemData : ScriptableObject
 {
     public string itemName ;
-    public Sprite itemIcon;
+    public Sprite Icon;
     public string itemDescription;
     public bool IsConsumable;
+
 
 }

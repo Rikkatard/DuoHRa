@@ -13,6 +13,7 @@ public class PlayerInvetory : MonoBehaviour
     private Stats playerStats;
     private void Awake()
     {
+        
         playerStats = GetComponent<Stats>();
         
     }

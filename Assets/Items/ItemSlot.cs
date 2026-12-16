@@ -2,7 +2,7 @@ using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class InventorySlotUI : MonoBehaviour
+public class ItemSlot : MonoBehaviour
 {
     [SerializeField] private Image iconImage;
     [SerializeField] private Button button;
@@ -11,7 +11,7 @@ public class InventorySlotUI : MonoBehaviour
     {
         if (item != null)
         {
-            iconImage.sprite = item.itemIcon;
+            iconImage.sprite = item.Icon;
             iconImage.enabled = true;
         }
         else

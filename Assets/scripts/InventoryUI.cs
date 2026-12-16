@@ -18,11 +18,11 @@ public class InventoryUI : MonoBehaviour
 
     [SerializeField] private Stats playerStats;
 
-    private PlayerInputs playerInputs;
-    [SerializeField] private PlayerInvetory playerInventory; 
-    [SerializeField] private Transform slotsParent;          
 
-    private InventorySlotUI[] slots;
+    private PlayerInputs playerInputs;
+    [SerializeField] private PlayerInvetory playerInvetory; 
+    [SerializeField] private Transform slotsParent;          
+    public ItemSlot[] slots;
     private bool isOpen;
 
     private void Awake()
@@ -69,12 +69,12 @@ public class InventoryUI : MonoBehaviour
     }
     public void RefreshSlots()
     {
-        if (playerInventory == null || slots == null) return;
+        if (playerInvetory == null || slots == null) return;
 
         for (int i = 0; i < slots.Length; i++)
         {
-            ItemData item = i < playerInventory.items.Count ? playerInventory.items[i] : null;
-            slots[i].Setup(i, item, playerInventory);
+            ItemData item = i < playerInvetory.items.Count ? playerInvetory.items[i] : null;
+            slots[i].Setup(i, item, playerInvetory);
         }
     }
     
