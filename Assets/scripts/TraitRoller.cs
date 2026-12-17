@@ -124,6 +124,6 @@ public class TraitRoller : MonoBehaviour
     public void GoToGame()
     {
         if (!hasSpun) return;
-        SceneManager.LoadScene(2);
+        SceneManager.LoadScene("SampleScene");
     }
 }

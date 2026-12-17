@@ -536,7 +536,7 @@ MonoBehaviour:
   confiner: {fileID: 1445575038}
   fade: {fileID: 755404333}
   fadeTime: 0.25
-  firstScene: Forest_01
+  firstScene: MainMenu
   firstGateId: start
 --- !u!1 &1056912065
 GameObject:

@@ -11,7 +11,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private CinemachineConfiner2D confiner;
     [SerializeField] private CanvasGroup fade;
     [SerializeField] private float fadeTime = 0.25f;
-    [SerializeField] private string firstScene = "Forest01";
+    [SerializeField] private string firstScene = "SampleScene";
     [SerializeField] private string firstGateId = "start";
 
     private bool transitioning;
