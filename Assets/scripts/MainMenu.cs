@@ -9,7 +9,7 @@ public class MainMenu : MonoBehaviour
     public void PlayGame()
     {
         //nacte roller
-        SceneManager.LoadScene(1);
+        SceneManager.LoadScene("Rng") ; 
     }
 
     // Zavolá se po kliknutí na SETTINGS
@@ -27,7 +27,7 @@ public class MainMenu : MonoBehaviour
     }
 
     // Zavolá se po kliknutí na QUIT
-    public void QuitGame()
+   public void QuitGame()
     {
         
 

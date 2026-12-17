@@ -7,10 +7,10 @@ using UnityEngine.InputSystem;
 public class PlayerController : MonoBehaviour
 {
     // Normal = chůze a skákání | Swinging = houpe se | AirMomentum = setrvačnost po swingu/úhybu | Dodging = úhyb
-    private enum PlayerState { Normal, Swinging, AirMomentum, Dodging }
+    private enum PlayerState { Normal, Swinging, AirMomentum, Dodging, Attacking, Blocking }
 
     [Header("Movement")]
-    [SerializeField] private float moveSpeed = 5f;
+
     [SerializeField] private float jumpForce = 3f;
     [SerializeField] private float FallMultiplier = 2.5f;
     [SerializeField] private float LowJumpMultiplier = 5f;
@@ -27,6 +27,11 @@ public class PlayerController : MonoBehaviour
 
     [Header("Dodge")]
     [SerializeField] private bool allowDodgeWhileSwinging = true;
+    private MeleeAttack melee;
+    [SerializeField] private float attackDrag = 40f;
+    [Header("Block")]
+    [SerializeField] private GameObject blockedLabel;   
+    [SerializeField] protected float blockMoveMultiplier = 0.5f;   // rychlost pohybu při blokování
 
     private PlayerInputs playerInputs;
     private Rigidbody2D rb;
@@ -36,14 +41,18 @@ public class PlayerController : MonoBehaviour
 
     private bool isGrounded;
     private int groundedcycle;
+    private Stats stats;
     private Vector2 speedx;
     private Vector2 movement;
     private float facing = 1f;          // poslední směr, kam hráč mířil (+1 / -1)
     private float dodgeDirection = 1f;
+    private RangedAttack ranged;
 
     private PlayerState state = PlayerState.Normal;
     private float stateEnterTime;
-
+    public bool IsBlocking => state == PlayerState.Blocking;
+    public float TimeInBlock => IsBlocking ? Time.time - stateEnterTime : 0f;
+    public float Facing => facing;
     public bool IsInvulnerable => state == PlayerState.Dodging;
 
     // ---------- SETUP ----------
@@ -51,32 +60,28 @@ public class PlayerController : MonoBehaviour
     private void Awake()
     {
         playerInputs = new PlayerInputs();
-
+        stats = GetComponent<Stats>();
+        ranged = GetComponent<RangedAttack>();
         rb = GetComponent<Rigidbody2D>();
         swing = GetComponent<SwingAbility>();
         dodge = GetComponent<DodgeAbility>();
         visuals = GetComponent<PlayerVisuals>();
-
+        melee = GetComponent<MeleeAttack>();
+        ranged = GetComponent<RangedAttack>();
+        playerInputs.Attack.AttackFast.started += _ => OnAttack(MeleeAttackType.Fast);
+        playerInputs.Attack.AttackMedium.started += _ => OnAttack(MeleeAttackType.Medium);
+        playerInputs.Attack.AttackSlow.started += _ => OnAttack(MeleeAttackType.Slow);
+        playerInputs.Attack.Chain.started += _ => OnAttack(RangedAttackType.Chain);
         playerInputs.Movement.Jump.performed += OnJump;
         playerInputs.Movement.Swing.started += OnSwingStarted;
         playerInputs.Movement.Swing.canceled += OnSwingCanceled;
         playerInputs.Movement.Dodge.started += OnDodge;
+        playerInputs.Attack.Block.started += OnBlockStarted;
+        playerInputs.Attack.Block.canceled += OnBlockCanceled;
+        if (blockedLabel != null) blockedLabel.SetActive(false);
     }
 
-    private void Start()
-    {
-        ApplyTraitStats();
-    }
 
-    private void ApplyTraitStats()
-    {
-        if (TraitRoller.ActiveTraits == null) return;
-
-        foreach (var trait in TraitRoller.ActiveTraits)
-        {
-            moveSpeed += trait.SpeedBonus;
-        }
-    }
 
     private void OnEnable() => playerInputs.Enable();
     private void OnDisable() => playerInputs.Disable();
@@ -100,6 +105,15 @@ public class PlayerController : MonoBehaviour
             dodge.Begin(dodgeDirection, isGrounded);
             visuals.SetDodgeTint(true);
         }
+        else if (s == PlayerState.Blocking)
+        {
+            visuals.SetBlocking(true);
+            if (blockedLabel != null) blockedLabel.SetActive(true);
+        }
+        else if (s == PlayerState.Attacking)
+        {
+            visuals.SetAttacking(true);
+        }
     }
 
     private void ExitState(PlayerState s)
@@ -114,6 +128,15 @@ public class PlayerController : MonoBehaviour
                 dodge.End();
                 visuals.SetDodgeTint(false);
                 break;
+            case PlayerState.Attacking:
+                visuals.SetAttacking(false);
+                melee.Cancel();  
+                ranged.Cancel();
+                break;
+            case PlayerState.Blocking:
+                visuals.SetBlocking(false);
+                if (blockedLabel != null) blockedLabel.SetActive(false);
+                break;
         }
     }
 
@@ -126,7 +149,7 @@ public class PlayerController : MonoBehaviour
         CheckisGrounded();
         swing.UpdateTarget(movement.x);
         visuals.UpdateAnimator(speedx.x, isGrounded, rb.linearVelocity.y, state == PlayerState.Swinging, state == PlayerState.Dodging);
-        Debug.Log("rychlost: " + moveSpeed);
+        
     }
 
     private void PlayerInput()
@@ -189,6 +212,23 @@ public class PlayerController : MonoBehaviour
 
                 dodge.Tick();
                 break;
+            case PlayerState.Attacking:
+                if (!melee.IsAttacking&& !ranged.IsAttacking)
+                {
+                    SetState(isGrounded ? PlayerState.Normal : PlayerState.AirMomentum);
+                    break;
+                }
+                Vector2 v = rb.linearVelocity;
+                v.x = Mathf.MoveTowards(v.x, 0f, attackDrag * Time.fixedDeltaTime);
+                rb.linearVelocity = v;
+                Fall();
+                break;
+            case PlayerState.Blocking:
+                speedx = new Vector2(movement.x * stats.MoveSpeed * blockMoveMultiplier, rb.linearVelocity.y);
+                rb.linearVelocity = speedx;
+                Fall();
+                if (!isGrounded) SetState(PlayerState.AirMomentum);
+                break;
         }
     }
 
@@ -196,7 +236,7 @@ public class PlayerController : MonoBehaviour
 
     private void Move()
     {
-        speedx = new Vector2(movement.x * moveSpeed, rb.linearVelocity.y);
+        speedx = new Vector2(movement.x * stats.MoveSpeed, rb.linearVelocity.y);
         rb.linearVelocity = speedx;
     }
 
@@ -205,7 +245,7 @@ public class PlayerController : MonoBehaviour
         Vector2 v = rb.linearVelocity;
 
         if (Mathf.Abs(movement.x) > 0.01f)
-            v.x = Mathf.MoveTowards(v.x, movement.x * moveSpeed, airControl * Time.fixedDeltaTime);
+            v.x = Mathf.MoveTowards(v.x, movement.x * stats.MoveSpeed, airControl * Time.fixedDeltaTime);
         else
             v.x = Mathf.MoveTowards(v.x, 0f, airDrag * Time.fixedDeltaTime);
 
@@ -256,9 +296,33 @@ public class PlayerController : MonoBehaviour
         dodgeDirection = Mathf.Abs(movement.x) > 0.01f ? Mathf.Sign(movement.x) : facing;
         SetState(PlayerState.Dodging);
     }
+    private void OnAttack(MeleeAttackType type)
+    {
+      
+        if (state != PlayerState.Normal && state != PlayerState.AirMomentum) return;
+        if (melee.TryAttack(type, facing)) visuals.PlayMelee(type); SetState(PlayerState.Attacking);
+        
+    }
+    private void OnAttack(RangedAttackType type)
+    {
+        if (state != PlayerState.Normal && state != PlayerState.AirMomentum) return;
+        if (ranged.TryAttack(type, facing)) visuals.PlayRanged(); SetState(PlayerState.Attacking);
+    }
+    private void OnBlockStarted(InputAction.CallbackContext context)
+    {
+        if (state != PlayerState.Normal || !isGrounded) return;
+        SetState(PlayerState.Blocking);
+    }
+
+    private void OnBlockCanceled(InputAction.CallbackContext context)
+    {
+        if (state == PlayerState.Blocking) SetState(PlayerState.Normal);
+    }
+
 
     private void OnJump(InputAction.CallbackContext context)
     {
+        if (state == PlayerState.Attacking) return;
         if (state == PlayerState.Dodging) return;
 
         if (state == PlayerState.Swinging)
